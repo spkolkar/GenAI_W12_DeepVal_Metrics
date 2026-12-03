@@ -1,0 +1,67 @@
+Implement Conversation Completeness Metric
+
+Objective
+Add a new evaluation metric named "Conversation Completeness" using the same pattern already used by the existing metrics.
+Do not redesign existing endpoints, request/response structure, or architecture.
+
+Metric Name
+Conversation Completeness
+
+Metric Purpose
+Evaluates whether the assistant satisfied all of the user's intentions (goals, requests, questions) across the full multi-turn conversation, not just whether individual replies were good.
+
+How the Score Is Calculated
+1. An LLM judge reads the full conversation and extracts the list of distinct user intentions
+   (for example: "cancel the order", "get a refund estimate", "update the email address").
+2. For each intention, the judge decides whether it was satisfied by the end of the conversation.
+3. Score = number of satisfied intentions / total number of user intentions.
+4. The judge also returns a short reason that lists which intentions were met and which were not.
+
+Requirements
+- Register "Conversation Completeness" alongside the existing supported metrics.
+- Require the full conversation (an ordered list of turns, each with a role of "user" or "assistant" and its content) when evaluating Conversation Completeness. A single query/output pair is not enough; if only one user turn and one assistant turn are supplied, treat it as a conversation of one exchange.
+- Validate the input: the conversation must contain at least one user turn and at least one assistant turn, and turns must be in chronological order. Return the same style of validation error the existing metrics use when required fields are missing.
+- Support evaluating Conversation Completeness individually, as part of a multi-metric list, or when running all metrics.
+- Include Conversation Completeness in the available metrics info along with its required fields and a sample request.
+- Ensure all existing evaluation flows (direct evaluation, LLM evaluation, and RAG evaluation) pass the conversation history through to this metric so it works consistently across all of them. Existing single-turn metrics must keep working unchanged when no conversation history is provided.
+- Handle edge cases gracefully:
+  - No user intentions can be extracted: return a score of 1.0 with a reason stating that no intentions were found (or follow whatever convention the existing metrics use for empty cases).
+  - Judge returns malformed output: retry or return an error using the existing error handling pattern.
+
+Score Interpretation (Higher is Better: 0.0 = No Intentions Met, 1.0 = All Intentions Met)
+0.90 - 1.00: Fully Complete
+0.70 - 0.89: Mostly Complete
+0.40 - 0.69: Partially Complete
+Below 0.40: Largely Incomplete
+
+Sample Test Cases
+High Completeness Example:
+Conversation:
+  User: Please cancel my order #1042 and tell me when my refund will arrive.
+  Assistant: I have cancelled order #1042. Your refund will reach your original payment method in 3-5 business days.
+  User: Thanks. Also, can you update my email to sam@example.com?
+  Assistant: Done. Your email is now sam@example.com.
+Expected Result: High Completeness (score near 1.0), because all three intentions were satisfied.
+
+Partial Completeness Example:
+  User: Cancel my order #1042, give me a refund estimate, and update my email to sam@example.com.
+  Assistant: Order #1042 has been cancelled. Your refund will arrive in 3-5 business days.
+Expected Result: Partial Completeness (score about 0.67), because the email update was never addressed.
+
+Low Completeness Example:
+  User: I want to change my delivery address and also check if my package has shipped.
+  Assistant: Thanks for contacting us. Is there anything else I can help you with?
+Expected Result: Low Completeness (score near 0.0), because neither intention was addressed.
+
+Sample Request (adjust field names to match the existing request structure)
+{
+  "metrics": ["Conversation Completeness"],
+  "conversation": [
+    {"role": "user", "content": "Cancel my order #1042 and update my email to sam@example.com."},
+    {"role": "assistant", "content": "Order #1042 has been cancelled."}
+  ]
+}
+
+Notes
+- This metric measures goal fulfillment, not factual accuracy. An intention can be marked satisfied even if the answer given was wrong, so pair it with correctness or faithfulness metrics where needed.
+- Results depend on the judge model and prompt, so use a strong judge model and spot-check scores against human labels.

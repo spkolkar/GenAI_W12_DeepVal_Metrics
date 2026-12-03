@@ -1,0 +1,14 @@
+Home Assignment:
+
+Implement the following evaluation metrics in the existing application:
+
+
+1.Conversation completeness
+2.Toxicity
+3.PII leakage
+
+Use the existing Bias metric implementation as a reference. For each metric, create your own evaluation prompt and integrate it into the application.
+
+After completing each metric implementation, post the corresponding page screenshot/details in the WhatsApp group.
+
+Note:Use the deepeval github for the same
